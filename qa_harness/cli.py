@@ -28,6 +28,11 @@ from .sources.jira import JiraClient, JiraError
 from .sources.testrail import TestRailClient, TestRailError, TestRailStore
 
 
+def _path(value: str) -> Path:
+    """Path argument that expands a literal '~' (quoting stops the shell doing it)."""
+    return Path(value).expanduser()
+
+
 def _setup_logging(verbose: bool) -> None:
     logging.basicConfig(level=logging.DEBUG if verbose else logging.INFO, stream=sys.stderr,
                         format="%(asctime)s %(levelname)-7s %(message)s", datefmt="%H:%M:%S")
@@ -43,7 +48,7 @@ def _common(p: argparse.ArgumentParser) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="qagen", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-v", "--verbose", action="store_true")
-    parser.add_argument("--env", type=Path, help="Path to a .env file (default: repo root .env)")
+    parser.add_argument("--env", type=_path, help="Path to a .env file (default: repo root .env)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("acs", help="Generate acceptance criteria")
@@ -56,7 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("automate", help="Generate Cypress automation for a ticket")
     _common(p)
-    p.add_argument("--from-json", type=Path, help="Use this *_generation.json instead of output/<KEY>/")
+    p.add_argument("--from-json", type=_path, help="Use this *_generation.json instead of output/<KEY>/")
     p.add_argument("--write-to-repo", action="store_true", help="Copy files into AUTOMATION_REPO_PATH")
     p.add_argument("--force", action="store_true", help="Overwrite existing files in the automation repo")
     p.add_argument("--allow-no-frontend", action="store_true", help="Generate even without the frontend repo (unverified selectors)")
@@ -71,13 +76,13 @@ def build_parser() -> argparse.ArgumentParser:
     tsub = p.add_subparsers(dest="tr_command", required=True)
     tsub.add_parser("sync", help="Pull all cases from the TestRail API")
     imp = tsub.add_parser("import", help="Import a TestRail CSV export")
-    imp.add_argument("csv", type=Path)
+    imp.add_argument("csv", type=_path)
     srch = tsub.add_parser("search", help="Show the cases the harness would pick")
     srch.add_argument("query")
     srch.add_argument("--ticket", default="NONE-0")
 
     p = sub.add_parser("lint", help="Run the Cypress stability gate on files")
-    p.add_argument("files", nargs="+", type=Path)
+    p.add_argument("files", nargs="+", type=_path)
     p.add_argument("--no-inventory", action="store_true", help="Skip checking selectors against the frontend repo")
 
     p = sub.add_parser("burnin", help="Run a spec N times to prove it is not flaky")
