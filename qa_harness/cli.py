@@ -77,6 +77,11 @@ def build_parser() -> argparse.ArgumentParser:
     tsub.add_parser("sync", help="Pull all cases from the TestRail API")
     imp = tsub.add_parser("import", help="Import a TestRail CSV export")
     imp.add_argument("csv", type=_path)
+    seed = tsub.add_parser("seed-context", help="Bootstrap BUSINESS_CONTEXT.md from the cached cases")
+    seed.add_argument("--clusters", type=int, default=24, help="Maximum feature-area clusters (default: 24)")
+    seed.add_argument("--per-cluster", type=int, default=25, help="Cases sampled per cluster (default: 25)")
+    seed.add_argument("--min-size", type=int, default=15, help="Ignore clusters smaller than this (default: 15)")
+    seed.add_argument("--dry-run", action="store_true", help="Show the clusters and sample titles without calling the model")
     srch = tsub.add_parser("search", help="Show the cases the harness would pick")
     srch.add_argument("query")
     srch.add_argument("--ticket", default="NONE-0")
@@ -160,6 +165,8 @@ def _dispatch(args: argparse.Namespace, settings: Settings) -> int:
         elif args.tr_command == "import":
             added, updated = store.import_csv(args.csv)
             print(f"Imported {args.csv.name}: {added} added, {updated} updated, {len(store.cases)} cached")
+        elif args.tr_command == "seed-context":
+            return _seed_context(settings, store, args)
         else:
             for case, score, reason in store.find_relevant(args.ticket, args.query):
                 print(f"{score:6.1f}  {case.case_id or '-':>8}  {case.title}   ({reason})")
@@ -192,6 +199,51 @@ def _dispatch(args: argparse.Namespace, settings: Settings) -> int:
     if args.command == "doctor":
         return _doctor(settings)
     return 1
+
+
+def _seed_context(settings: Settings, store: TestRailStore, args: argparse.Namespace) -> int:
+    from .llm import ClaudeClient
+    from .seed_context import build_clusters, sample_cluster, seed_from_cases
+
+    if not store.cases:
+        print("No cached TestRail cases. Run `qagen testrail import <export.csv>` first.")
+        return 1
+
+    clusters = build_clusters(store.cases, max_clusters=args.clusters, min_size=args.min_size)
+    if not clusters:
+        print(f"No cluster reached --min-size {args.min_size}. Lower it or import more cases.")
+        return 1
+    covered = sum(c.size for c in clusters)
+    print(f"{len(store.cases)} cases -> {len(clusters)} clusters covering {covered} cases "
+          f"({covered * 100 // len(store.cases)}%)\n")
+
+    if args.dry_run:
+        for n, cluster in enumerate(clusters, 1):
+            print(f"[{n:>2}] {cluster.size:>6} cases  keywords: {', '.join(cluster.keywords)}")
+            for case in sample_cluster(store.cases, cluster, 3):
+                print(f"            - {case.title[:100]}")
+        print(f"\nDry run: no model calls made. Re-run without --dry-run to write "
+              f"{settings.business_md_path.name} ({len(clusters)} model calls).")
+        return 0
+
+    bc = BusinessContext(settings.business_json_path, settings.business_md_path)
+    try:
+        llm = ClaudeClient(settings)
+    except LLMError as exc:
+        print(f"{exc}\nSeeding needs the model: glossary meanings and business rules are read "
+              f"out of the cases, never guessed locally. Use --dry-run to inspect the clusters first.")
+        return 1
+
+    def progress(n: int, total: int, cluster, sampled: int) -> None:
+        print(f"[{n}/{total}] {cluster.keywords[0]:<22} {cluster.size:>6} cases, {sampled} sampled ...", flush=True)
+
+    totals = seed_from_cases(store.cases, bc, llm, max_clusters=args.clusters,
+                             per_cluster=args.per_cluster, min_size=args.min_size, on_progress=progress)
+    print(f"\nSeeded {totals['areas']} feature areas: +{totals['glossary_added']} glossary terms, "
+          f"+{totals['rules_added']} business rules"
+          + (f", {totals['failed']} cluster(s) failed" if totals["failed"] else ""))
+    print(f"Wrote {settings.business_md_path}")
+    return 0
 
 
 def _burnin(settings: Settings, spec: str, runs: int, browser: str) -> int:

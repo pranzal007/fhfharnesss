@@ -39,6 +39,19 @@ qagen testrail sync                          # via TestRail API
 qagen testrail import ~/Downloads/suite.csv  # via a TestRail CSV export
 ```
 
+Exports without an `ID` column are fine: cases are then identified by their full content, so
+the dozens of unrelated cases a suite tends to share a title with (`Test plan`) stay separate.
+Re-importing the same file replaces its rows rather than adding a second copy. An export that
+*does* carry `ID`, `Section` and `References` is still worth asking for - `References` is what
+lets the harness match a case to a Jira key exactly instead of by keyword.
+
+Then bootstrap the business context from that suite in one pass (see below):
+
+```bash
+qagen testrail seed-context --dry-run        # inspect the clusters, no model calls
+qagen testrail seed-context                  # one model call per cluster, writes BUSINESS_CONTEXT.md
+```
+
 ## Daily use
 
 ```bash
@@ -85,6 +98,29 @@ rule **superseded** when a ticket changes it (the old rule stays in a collapsed 
 A generation log records every run. Write your own notes between the `TEAM-NOTES` markers - that block is never
 overwritten. It ships seeded with the Time in Country rules from the existing TestRail cases. Commit both files so the
 whole team shares the knowledge.
+
+### Seeding it from an existing suite
+
+Growing the file one ticket at a time is too slow to bootstrap from a suite that already has tens of thousands of
+cases, so `qagen testrail seed-context` does it in bulk:
+
+1. clusters the cached cases into candidate feature areas - deterministic, no model, inspectable with `--dry-run`;
+2. samples a deliberately *diverse* set of cases per cluster (greedy least-overlap, bodies first);
+3. asks the model to name the area and extract the glossary terms and business rules **those cases demonstrate**;
+4. feeds the result through the normal `apply_updates` path, so dedupe, supersession and rendering all apply.
+
+Everything it adds is sourced as `testrail-seed`, so it is obvious in `BUSINESS_CONTEXT.md` what came from the
+historical suite rather than from a ticket. Glossary meanings and rules are never synthesised locally - inventing
+domain rules from case titles would put unverified claims into the file that every later run is grounded on, so the
+model is asked to omit anything the sampled cases do not actually support. A cluster that fails is logged and skipped;
+the rest still land.
+
+```bash
+qagen testrail seed-context --dry-run                    # clusters + sample titles, free
+qagen testrail seed-context --clusters 24 --per-cluster 25
+```
+
+Re-running is safe: identical rules and terms dedupe instead of piling up.
 
 ## Automation and "no flaky tests"
 

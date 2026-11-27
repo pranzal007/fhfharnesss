@@ -7,6 +7,7 @@ Relevance: cases whose References field contains the Jira key come first, then B
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import logging
 import time
@@ -17,7 +18,7 @@ from typing import Any
 import requests
 
 from ..config import Settings
-from ..text_utils import BM25Index, truncate
+from ..text_utils import BM25Index, normalize_for_dedupe, truncate
 
 log = logging.getLogger("qa_harness.testrail")
 
@@ -40,7 +41,14 @@ class TestRailCase:
 
     @property
     def uid(self) -> str:
-        return self.case_id or f"title:{self.title.strip().lower()}"
+        if self.case_id:
+            return self.case_id
+        # No ID column (some CSV exports omit it): identify by content, not title alone.
+        # Exports routinely reuse a title ("Test plan") for dozens of unrelated cases, and
+        # keying on the title alone silently collapsed them into one.
+        body = "\x1f".join(normalize_for_dedupe(p) for p in
+                           (self.title, self.section, self.preconditions, self.steps, self.expected))
+        return "sha:" + hashlib.sha1(body.encode("utf-8")).hexdigest()[:16]
 
     def index_text(self) -> str:
         # Title and section weighted x2: they carry the feature vocabulary.
@@ -220,7 +228,12 @@ class TestRailStore:
         return result
 
     def import_csv(self, path: Path) -> tuple[int, int]:
-        result = self.merge(load_cases_from_csv(path))
+        cases = load_cases_from_csv(path)
+        # Re-importing the same file replaces its previous rows rather than layering a
+        # second copy on top (uids change if the export's columns change).
+        source = f"csv:{path.name}"
+        self.cases = [c for c in self.cases if c.source != source]
+        result = self.merge(cases)
         self.save()
         return result
 

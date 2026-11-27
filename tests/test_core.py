@@ -258,5 +258,128 @@ class EndToEndTests(unittest.TestCase):
             self.assertIn("Passed - no anti-patterns", (out / "EL-9001_automation_report.md").read_text())
 
 
+class TestCsvIdentity(unittest.TestCase):
+    """Exports without an ID column must not collapse distinct cases onto their title."""
+
+    HEADER = "Title,Preconditions,Steps,Expected Result\n"
+
+    def _load(self, body: str) -> list:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "export.csv"
+            path.write_text(self.HEADER + body, encoding="utf-8")
+            return load_cases_from_csv(path)
+
+    def test_same_title_different_body_are_distinct(self):
+        cases = self._load(
+            "Test plan,,Open the dealer portal,Portal opens\n"
+            "Test plan,,Open the funding dashboard,Dashboard opens\n"
+        )
+        self.assertEqual(len({c.uid for c in cases}), 2)
+
+    def test_identical_rows_share_a_uid(self):
+        cases = self._load(
+            "Test plan,,Open the dealer portal,Portal opens\n"
+            "test  plan ,,Open the dealer portal,Portal opens\n"
+        )
+        self.assertEqual(len({c.uid for c in cases}), 1)
+
+    def test_case_id_still_wins_when_present(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "export.csv"
+            path.write_text("ID,Title,Steps\nC12,A title,step one\n", encoding="utf-8")
+            self.assertEqual(load_cases_from_csv(path)[0].uid, "C12")
+
+    def test_reimport_replaces_rather_than_layers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".env").write_text(f"QA_OUTPUT_DIR={home}/out\nQA_KNOWLEDGE_DIR={home}/kn\n", encoding="utf-8")
+            s = Settings.load(home / ".env")
+            s.home = home
+            s.cache_dir = home / ".cache"
+            path = home / "export.csv"
+            path.write_text(self.HEADER + "A case,,do a thing,it happens\n", encoding="utf-8")
+            store = TestRailStore(s)
+            store.import_csv(path)
+            path.write_text(self.HEADER + "A renamed case,,do a thing,it happens\n", encoding="utf-8")
+            store.import_csv(path)
+            self.assertEqual([c.title for c in store.cases], ["A renamed case"])
+
+
+class TestSeedContext(unittest.TestCase):
+    def _cases(self):
+        from qa_harness.sources.testrail import TestRailCase
+        cases = []
+        for i in range(40):
+            cases.append(TestRailCase(case_id=f"C{i}", title=f"Verify the down payment floor for deal {i}",
+                                      steps=f"set down payment {i}", expected="floor applied", source="csv:x.csv"))
+        for i in range(40):
+            cases.append(TestRailCase(case_id=f"D{i}", title=f"Verify stipulation wording for document {i}",
+                                      steps=f"open stipulation {i}", expected="wording matches", source="csv:x.csv"))
+        return cases
+
+    def test_clusters_split_on_domain_vocabulary(self):
+        from qa_harness.seed_context import build_clusters
+        cases = self._cases()
+        clusters = build_clusters(cases, max_clusters=8, min_size=5)
+        self.assertGreaterEqual(len(clusters), 2)
+        # Each cluster is about one topic: no cluster mixes down-payment with stipulation cases.
+        for cluster in clusters:
+            topics = {"payment" if "down payment" in cases[i].title else "stipulation"
+                      for i in cluster.case_idx}
+            self.assertEqual(len(topics), 1, f"{cluster.keywords} mixes {topics}")
+        self.assertEqual({t for c in clusters for t in
+                          ({"payment"} if "down payment" in cases[c.case_idx[0]].title else {"stipulation"})},
+                         {"payment", "stipulation"})
+
+    def test_tracker_ids_never_form_a_cluster(self):
+        from qa_harness.seed_context import build_clusters
+        from qa_harness.sources.testrail import TestRailCase
+        cases = [TestRailCase(case_id=f"C{i}", title=f"NLOSI-{i} Sprint_25.3.5_EL_{i} regression check")
+                 for i in range(40)]
+        for cluster in build_clusters(cases, max_clusters=8, min_size=5):
+            for kw in cluster.keywords:
+                self.assertFalse(any(ch.isdigit() for ch in kw), kw)
+                self.assertNotIn(kw, {"nlosi", "sprint", "regression"})
+
+    def test_seed_writes_areas_rules_and_glossary(self):
+        from qa_harness.seed_context import SEED_TOOL, seed_from_cases
+        with tempfile.TemporaryDirectory() as tmp:
+            bc = BusinessContext(Path(tmp) / "bc.json", Path(tmp) / "BC.md")
+            llm = FakeLLM({SEED_TOOL: [{
+                "feature_area": "Down Payment", "area_summary": "How the floor is applied.",
+                "glossary": [{"term": "DP", "meaning": "Down payment"}],
+                "rules": [{"area": "Down Payment", "rule": "The down payment never falls below the absolute minimum."}],
+            }]})
+            totals = seed_from_cases(self._cases(), bc, llm, max_clusters=8, per_cluster=5, min_size=5)
+            self.assertGreaterEqual(totals["areas"], 2)
+            self.assertEqual(totals["failed"], 0)
+            md = (Path(tmp) / "BC.md").read_text()
+            self.assertIn("Down Payment", md)
+            self.assertIn("absolute minimum", md)
+            self.assertIn("testrail-seed", md)
+            # Deduped across clusters: the same rule/term is recorded once.
+            self.assertEqual(totals["glossary_added"], 1)
+            self.assertEqual(totals["rules_added"], 1)
+
+    def test_one_failing_cluster_does_not_abort_the_rest(self):
+        from qa_harness.seed_context import seed_from_cases
+
+        class Boom:
+            def __init__(self):
+                self.n = 0
+
+            def call_tool(self, *a, **kw):
+                self.n += 1
+                if self.n == 1:
+                    raise RuntimeError("overloaded")
+                return {"feature_area": "Later Area", "area_summary": "", "glossary": [], "rules": []}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bc = BusinessContext(Path(tmp) / "bc.json", Path(tmp) / "BC.md")
+            totals = seed_from_cases(self._cases(), bc, Boom(), max_clusters=8, per_cluster=5, min_size=5)
+            self.assertEqual(totals["failed"], 1)
+            self.assertGreaterEqual(totals["areas"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
