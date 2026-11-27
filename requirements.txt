@@ -1,0 +1,4 @@
+requests>=2.31
+anthropic>=0.40
+# Only needed for the MCP server used by Claude Code / Copilot agent mode in VS Code:
+mcp>=1.2

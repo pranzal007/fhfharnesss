@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fhf-qa-harness"
+version = "1.0.0"
+description = "Jira + fhf-dashboard + TestRail -> acceptance criteria, TestRail test cases and stability-gated Cypress automation"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["requests>=2.31", "anthropic>=0.40"]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.2"]
+
+[project.scripts]
+qagen = "qa_harness.cli:main"
+qa-harness-mcp = "qa_harness.mcp_server:main"
+
+[tool.setuptools.packages.find]
+include = ["qa_harness*"]

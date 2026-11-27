@@ -1,0 +1,14 @@
+{
+  "servers": {
+    "fhf-qa-harness": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["-m", "qa_harness.mcp_server"],
+      "cwd": "${workspaceFolder}"
+    },
+    "atlassian": {
+      "type": "http",
+      "url": "https://mcp.atlassian.com/v1/mcp"
+    }
+  }
+}

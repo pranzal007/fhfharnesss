@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "inputs": [
+    { "id": "ticketKey", "type": "promptString", "description": "Jira ticket key (e.g. EL-7952)" },
+    { "id": "command", "type": "pickString", "description": "qagen command", "options": ["testcases", "acs", "automate"], "default": "testcases" }
+  ],
+  "configurations": [
+    {
+      "name": "Debug qagen",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "qa_harness",
+      "args": ["-v", "${input:command}", "${input:ticketKey}"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}

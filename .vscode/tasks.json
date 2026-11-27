@@ -1,0 +1,108 @@
+{
+  // Cmd+Shift+P -> "Tasks: Run Task" -> pick a "QA:" task.
+  "version": "2.0.0",
+  "inputs": [
+    { "id": "ticketKey", "type": "promptString", "description": "Jira ticket key (e.g. EL-7952)" },
+    { "id": "focus", "type": "promptString", "description": "Optional QA focus keywords (Enter to skip)", "default": "" },
+    { "id": "sprint", "type": "promptString", "description": "Exact sprint name", "default": "Sprint 26.2.6 EL" },
+    { "id": "qaAssignee", "type": "promptString", "description": "QA Assignee (display name or accountId, blank = all)", "default": "Pranjal Timsina" },
+    { "id": "csvPath", "type": "promptString", "description": "Path to a TestRail CSV export" },
+    { "id": "runs", "type": "pickString", "description": "Burn-in runs", "options": ["5", "10", "20"], "default": "10" }
+  ],
+  "tasks": [
+    {
+      "label": "QA: Generate test cases (ACs + TestRail CSV)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "qa_harness", "testcases", "${input:ticketKey}", "--focus", "${input:focus}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "QA: Generate acceptance criteria only",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "qa_harness", "acs", "${input:ticketKey}", "--focus", "${input:focus}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "QA: Generate Cypress automation",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "qa_harness", "automate", "${input:ticketKey}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "QA: Generate Cypress automation -> write into automation repo",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "qa_harness", "automate", "${input:ticketKey}", "--write-to-repo"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "QA: Sprint batch (test cases for my sprint tickets)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "qa_harness", "batch", "--sprint", "${input:sprint}", "--qa-assignee", "${input:qaAssignee}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "QA: Sync TestRail cache (API)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "qa_harness", "testrail", "sync"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "QA: Import TestRail CSV export",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "qa_harness", "testrail", "import", "${input:csvPath}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "QA: Lint current Cypress file (stability gate)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "qa_harness", "lint", "${file}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": {
+        "owner": "qa-flake-lint",
+        "fileLocation": "absolute",
+        "pattern": { "regexp": "^(.*):(\\d+) \\[(error|warning)\\] (.*)$", "file": 1, "line": 2, "severity": 3, "message": 4 }
+      }
+    },
+    {
+      "label": "QA: Burn-in current spec",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "qa_harness", "burnin", "${file}", "--runs", "${input:runs}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "QA: Doctor (check all connections)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "qa_harness", "doctor"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "QA: Run harness unit tests",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "unittest", "discover", "-s", "tests", "-v"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "group": "test"
+    }
+  ]
+}

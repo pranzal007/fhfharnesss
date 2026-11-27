@@ -1,0 +1,66 @@
+"Title","Pre-Condition","Steps","Expected Result"
+"Verify that Time in Country panel auto-populates and passes with Bank Statement document","Application exists in VM with Applicant
+Time in Country verification panel is triggered by APPLICANT_MUST_PROVE_9_MONTHS_CONSECUTIVE_RESIDENCY_IN_US stipulation
+No Time in Country panel has been passed yet","Navigate to the VM application with active Time in Country panel
+Upload a Bank Statement document with statement_begin_date more than 9 months prior to today
+Verify the document is extracted by IIQ
+Observe the IIQ questions are passed
+Observe the Time in Country panel fields auto-populate","Form of Proof field should be 'Bank Statements', Document is acceptable field should be 'Yes', Date Proved field should be populated with statement_begin_date value, Time in Country panel status should be 'Passed'"
+"Verify that Time in Country panel auto-populates and passes with Pay-stub document","Application exists in VM with Applicant
+Time in Country verification panel is triggered by APPLICANT_MUST_PROVE_9_MONTHS_CONSECUTIVE_RESIDENCY_IN_US stipulation
+No Time in Country panel has been passed yet","Navigate to the VM application with active Time in Country panel
+Upload a Pay-stub document with pay_date more than 9 months prior to today
+Verify the document is extracted by IIQ
+Observe the IIQ questions are passed
+Observe the Time in Country panel fields auto-populate","Form of Proof field should be 'Pay-stub', Document is acceptable field should be 'Yes', Date Proved field should be populated with pay_date value, Time in Country panel status should be 'Passed'"
+"Verify that Time in Country panel auto-populates and passes with US Driver's License document","Application exists in VM with Applicant
+Time in Country verification panel is triggered by APPLICANT_MUST_PROVE_9_MONTHS_CONSECUTIVE_RESIDENCY_IN_US stipulation
+No Time in Country panel has been passed yet","Navigate to the VM application with active Time in Country panel
+Upload a US Driver's License document with issue_date more than 9 months prior to today
+Verify the document is extracted by IIQ
+Observe the IIQ questions are passed
+Observe the Time in Country panel fields auto-populate","Form of Proof field should be 'US issued photo ID', Document is acceptable field should be 'Yes', Date Proved field should be populated with issue_date value, Time in Country panel status should be 'Passed'"
+"Verify that Time in Country panel auto-populates and passes with Phone Bill document","Application exists in VM with Applicant
+Time in Country verification panel is triggered by APPLICANT_MUST_PROVE_9_MONTHS_CONSECUTIVE_RESIDENCY_IN_US stipulation
+No Time in Country panel has been passed yet","Navigate to the VM application with active Time in Country panel
+Upload a Utility Bill or Phone Bill document with bill_issue_date more than 9 months prior to today
+Verify the document is extracted by IIQ
+Observe the IIQ questions are passed
+Observe the Time in Country panel fields auto-populate","Form of Proof field should be 'Utility/Cell bill', Document is acceptable field should be 'Yes', Date Proved field should be populated with bill_issue_date value, Time in Country panel status should be 'Passed'"
+"Verify that Time in Country panels pass for both Applicant and Coapplicant when valid documents are uploaded","Application exists in VM with Applicant and Coapplicant
+Time in Country verification panels are triggered by both APPLICANT_MUST_PROVE_9_MONTHS_CONSECUTIVE_RESIDENCY_IN_US and COAPPLICANT_MUST_PROVE_9_MONTHS_CONSECUTIVE_RESIDENCY_IN_US stipulations
+No Time in Country panels have been passed yet","Navigate to the VM application with active Time in Country panels for Applicant and Coapplicant
+Upload a qualifying document for Applicant (e.g., Bank Statement) with date more than 9 months prior to today
+Verify Applicant document is extracted by IIQ and observe the IIQ questions are passed
+Observe Applicant Time in Country panel fields auto-populate
+Upload a qualifying document for Coapplicant with date more than 9 months prior to today
+Verify Coapplicant document is extracted by IIQ and observe the IIQ questions are passed
+Observe Coapplicant Time in Country panel fields auto-populate","Applicant Time in Country panel status should be 'Passed', Coapplicant Time in Country panel status should be 'Passed', both APPLICANT_MUST_PROVE_9_MONTHS_CONSECUTIVE_RESIDENCY_IN_US and COAPPLICANT_MUST_PROVE_9_MONTHS_CONSECUTIVE_RESIDENCY_IN_US stipulations should be cleared"
+"Verify that Time in Country panel does not auto-populate when Bank Statement document fails IIQ questions","Application exists in VM with Applicant
+Time in Country verification panel is triggered by APPLICANT_MUST_PROVE_9_MONTHS_CONSECUTIVE_RESIDENCY_IN_US stipulation
+No Time in Country panel has been passed yet","Navigate to the VM application with active Time in Country panel
+Upload a Bank Statement document with invalid or incomplete data that fails IIQ question validation
+Verify the document is extracted by IIQ
+Observe the IIQ questions fail
+Observe the Time in Country panel fields","Document is acceptable field should not be populated, Form of Proof field should not be auto-populated, Date Proved field should not be auto-populated, Time in Country panel status should remain pending"
+"Verify that Time in Country panel does not auto-populate when Pay-stub document fails IIQ questions","Application exists in VM with Applicant
+Time in Country verification panel is triggered by APPLICANT_MUST_PROVE_9_MONTHS_CONSECUTIVE_RESIDENCY_IN_US stipulation
+No Time in Country panel has been passed yet","Navigate to the VM application with active Time in Country panel
+Upload a Pay-stub document with invalid or incomplete data that fails IIQ question validation
+Verify the document is extracted by IIQ
+Observe the IIQ questions fail
+Observe the Time in Country panel fields","Document is acceptable field should not be populated, Form of Proof field should not be auto-populated, Date Proved field should not be auto-populated, Time in Country panel status should remain pending"
+"Verify that Time in Country panel does not auto-populate when US Driver's License document fails IIQ questions","Application exists in VM with Applicant
+Time in Country verification panel is triggered by APPLICANT_MUST_PROVE_9_MONTHS_CONSECUTIVE_RESIDENCY_IN_US stipulation
+No Time in Country panel has been passed yet","Navigate to the VM application with active Time in Country panel
+Upload a US Driver's License document with invalid or incomplete data that fails IIQ question validation
+Verify the document is extracted by IIQ
+Observe the IIQ questions fail
+Observe the Time in Country panel fields","Document is acceptable field should not be populated, Form of Proof field should not be auto-populated, Date Proved field should not be auto-populated, Time in Country panel status should remain pending"
+"Verify that Time in Country panel does not auto-populate when Utility or Cell Bill document fails IIQ questions","Application exists in VM with Applicant
+Time in Country verification panel is triggered by APPLICANT_MUST_PROVE_9_MONTHS_CONSECUTIVE_RESIDENCY_IN_US stipulation
+No Time in Country panel has been passed yet","Navigate to the VM application with active Time in Country panel
+Upload a Utility Bill or Phone Bill document with invalid or incomplete data that fails IIQ question validation
+Verify the document is extracted by IIQ
+Observe the IIQ questions fail
+Observe the Time in Country panel fields","Document is acceptable field should not be populated, Form of Proof field should not be auto-populated, Date Proved field should not be auto-populated, Time in Country panel status should remain pending"
